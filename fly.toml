@@ -4,7 +4,7 @@
 # One-time (YOU — agents cannot mint your Fly account/token):
 #   fly auth login && fly apps create grape-condensatome
 #   paste FLY_API_TOKEN into GitHub → Settings → Secrets → Actions
-#   (workflow .github/workflows/fly-deploy.yml redeploys on main)
+#   (workflow .github/workflows/fly-deploy.yml redeploys on main with --ha=false)
 # Then paste https://<app>.fly.dev into docs/HOSTING.md + README badges.
 
 app = "grape-condensatome"
@@ -12,6 +12,10 @@ primary_region = "iad"
 
 [build]
   dockerfile = "Dockerfile"
+
+[deploy]
+  # First boot opens grape SQLite + warms sidecars; allow plenty of headroom.
+  wait_timeout = "10m"
 
 [env]
   HOST = "0.0.0.0"
@@ -28,9 +32,10 @@ primary_region = "iad"
   processes = ["app"]
 
   [[http_service.checks]]
-    interval = "15s"
-    timeout = "5s"
-    grace_period = "90s"
+    # Slim GET /api/health returns ok as soon as Express binds (before sidecars).
+    interval = "30s"
+    timeout = "10s"
+    grace_period = "5m"
     method = "GET"
     path = "/api/health"
 

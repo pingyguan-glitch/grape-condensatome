@@ -97,21 +97,25 @@ if (!existsSync(DB_PATH)) {
 
 const db = openDb(DB_PATH);
 const model = loadModel(MODEL_PATH);
+/** Cached at open so /api/health stays cheap under Fly's check timeout. */
+const PROTEIN_COUNT = summarize(db).n_proteins;
 /** @type {DatabaseSync | null} */
 let soyDb = null;
-if (existsSync(SOY_DB_PATH)) {
-  soyDb = new DatabaseSync(SOY_DB_PATH, { readOnly: true });
-  console.log(`Second-crop SQLite: ${SOY_DB_PATH}`);
-} else {
-  console.warn(`Soybean condensatome DB not found (${SOY_DB_PATH}); /hooks crop panel limited.`);
-}
 /** @type {DatabaseSync | null} */
 let tomDb = null;
-if (existsSync(TOM_DB_PATH)) {
-  tomDb = new DatabaseSync(TOM_DB_PATH, { readOnly: true });
-  console.log(`Tomato condensatome SQLite: ${TOM_DB_PATH}`);
-} else {
-  console.warn(`Tomato condensatome DB not found (${TOM_DB_PATH}); /hooks tomato panel limited.`);
+function loadSecondCropDbs() {
+  if (!soyDb && existsSync(SOY_DB_PATH)) {
+    soyDb = new DatabaseSync(SOY_DB_PATH, { readOnly: true });
+    console.log(`Second-crop SQLite: ${SOY_DB_PATH}`);
+  } else if (!existsSync(SOY_DB_PATH)) {
+    console.warn(`Soybean condensatome DB not found (${SOY_DB_PATH}); /hooks crop panel limited.`);
+  }
+  if (!tomDb && existsSync(TOM_DB_PATH)) {
+    tomDb = new DatabaseSync(TOM_DB_PATH, { readOnly: true });
+    console.log(`Tomato condensatome SQLite: ${TOM_DB_PATH}`);
+  } else if (!existsSync(TOM_DB_PATH)) {
+    console.warn(`Tomato condensatome DB not found (${TOM_DB_PATH}); /hooks tomato panel limited.`);
+  }
 }
 
 /** @type {Map<string, DatabaseSync>} */
@@ -176,7 +180,6 @@ function loadFruitCrops() {
   console.log(`Fruit-crop SQLite: ${fruitDbs.size} species under ${FRUIT_DIR}`);
   loadFruitCrossSpecies();
 }
-loadFruitCrops();
 /** @type {Map<string, string>} */
 const seqById = new Map();
 /** @type {Map<string, object>} */
@@ -811,7 +814,22 @@ function secondCropMeta() {
   };
 }
 
-app.get("/api/health", (_req, res) => {
+/** Liveness for Fly/Render. Default body is tiny so checks stay under timeout
+ *  while secondary SQLite + sidecars warm. Pass ?full=1 for diagnostics. */
+app.get("/api/health", (req, res) => {
+  const base = {
+    ok: true,
+    ready: bootReady,
+    version: APP_VERSION,
+    n: PROTEIN_COUNT,
+  };
+  const wantFull =
+    req.query.full === "1" ||
+    req.query.full === "true" ||
+    req.query.detail === "1";
+  if (!wantFull) {
+    return res.json(base);
+  }
   const sn = stringNetworkMeta(db);
   const sm = stressModulesMeta(db);
   const fe = familyEnrichmentMeta(db);
@@ -849,11 +867,8 @@ app.get("/api/health", (_req, res) => {
     interproEntriesMeta = null;
   }
   res.json({
-    ok: true,
-    ready: bootReady,
-    version: APP_VERSION,
+    ...base,
     db: DB_PATH,
-    n: summarize(db).n_proteins,
     feature_names: FEATURE_NAMES,
     n_features: FEATURE_NAMES.length,
     score_limits: SCORE_LIMITS,
@@ -3508,7 +3523,7 @@ app.get("/privacy", (_req, res) => {
   res.type("html").send(layout("Privacy", privacyPage()));
 });
 
-// Bind early so platform healthchecks succeed while sidecars warm in the background.
+// Bind early so platform healthchecks succeed while secondary DBs + sidecars warm.
 app.listen(PORT, HOST, () => {
   console.log(
     `GrapeCondensatome → http://${HOST === "0.0.0.0" ? "127.0.0.1" : HOST}:${PORT}/`
@@ -3520,6 +3535,8 @@ app.listen(PORT, HOST, () => {
 });
 
 Promise.all([
+  Promise.resolve().then(() => loadSecondCropDbs()),
+  Promise.resolve().then(() => loadFruitCrops()),
   loadFastaIndex(FASTA_PATH).catch((err) => {
     console.error("FASTA index failed:", err);
   }),
