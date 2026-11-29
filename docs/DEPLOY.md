@@ -73,9 +73,16 @@ Do **not** paste tokens into chat. Store them in your password manager or Fly/Re
 
 - `force_https = true` — HTTPS :443 termination
 - `min_machines_running = 1`, `auto_stop_machines = "off"` — warm machine for proposal day; set `min_machines_running = 0` and `auto_stop_machines = "stop"` later to save credits
-- Health check: slim `GET /api/health`, 5 m grace, 10 s timeout; deploy `wait_timeout` 10 m
+- Health check: slim `GET /api/health`, **1 m grace** (Fly clamps anything higher), 10 s timeout; deploy `wait_timeout` 10 m; `kill_timeout` 30 s
 - Deploy: Actions uses `flyctl deploy --remote-only --ha=false` (one machine)
-- VM: 1 GB RAM shared CPU (SQLite + fruit-crop sidecars warm after bind)
+- VM: **2 GB** RAM + 1 GB swap, shared CPU (Node RSS ~310 MiB; SQLite/page-cache of bundled data can OOM a 1 GiB machine → 502/503)
+- If the live URL hangs or returns 503/502 after a green Actions deploy:
+  ```bash
+  flyctl status -a grape-condensatome
+  flyctl logs -a grape-condensatome
+  flyctl machine list -a grape-condensatome
+  # then Actions → Fly Deploy → Run workflow  (or: flyctl deploy --remote-only --ha=false)
+  ```
 
 ### ≥5-year maintenance story (honest)
 

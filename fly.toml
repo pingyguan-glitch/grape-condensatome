@@ -6,6 +6,12 @@
 #   paste FLY_API_TOKEN into GitHub → Settings → Secrets → Actions
 #   (workflow .github/workflows/fly-deploy.yml redeploys on main with --ha=false)
 # Then paste https://<app>.fly.dev into docs/HOSTING.md + README badges.
+#
+# Ops if https://grape-condensatome.fly.dev returns 503/502/timeout:
+#   flyctl status -a grape-condensatome
+#   flyctl logs -a grape-condensatome
+#   flyctl machine list -a grape-condensatome
+#   Then re-run Actions → Fly Deploy (or: flyctl deploy --remote-only --ha=false)
 
 app = "grape-condensatome"
 primary_region = "iad"
@@ -30,16 +36,23 @@ primary_region = "iad"
   auto_start_machines = true
   min_machines_running = 1
   processes = ["app"]
+  # Give Node time to drain on rolling replace (sidecar JSON/SQLite in flight).
+  kill_timeout = "30s"
 
   [[http_service.checks]]
     # Slim GET /api/health returns ok as soon as Express binds (before sidecars).
-    interval = "30s"
+    # NOTE: Fly currently clamps grace_period above 1m down to 1m (deploy WARN).
+    interval = "15s"
     timeout = "10s"
-    grace_period = "5m"
+    grace_period = "1m"
     method = "GET"
     path = "/api/health"
 
 [[vm]]
-  memory = "1024mb"
+  # ~310 MiB Node RSS locally after full sidecar warm; SQLite/page-cache of
+  # ~300 MiB data can push a 1 GiB cgroup over the limit → OOM → 502/503.
+  memory = "2048mb"
   cpu_kind = "shared"
   cpus = 1
+  # Swap cushion if peak page-cache + heap spikes during cold boot.
+  swap_size_mb = 1024

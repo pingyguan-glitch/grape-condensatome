@@ -38,6 +38,7 @@ jobs:
             exit 0
           fi
           # Single machine (--ha=false): cheaper and avoids racing two cold boots
-          # against the health-check wait. fly.toml grace_period is 5m.
+          # against the health-check wait. Fly clamps grace_period to ≤1m.
           flyctl deploy --remote-only --ha=false
-          echo "Deployed. Expected URL: https://grape-condensatome.fly.dev (confirm in Fly dashboard if app was renamed)."
+          echo "Deployed. Expected URL: https://grape-condensatome.fly.dev"
+          echo "If the URL is 503/502: flyctl status/logs -a grape-condensatome then re-run this workflow."
