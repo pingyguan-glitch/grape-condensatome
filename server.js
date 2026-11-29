@@ -152,8 +152,27 @@ function loadFruitCrossSpecies() {
     );
   }
 }
+/** Paths only until first request — avoids opening ~18 SQLite files at boot. */
+/** @type {Map<string, string>} */
+const fruitDbPaths = new Map();
+
+function ensureFruitDb(slug) {
+  if (fruitDbs.has(slug)) return fruitDbs.get(slug);
+  const path = fruitDbPaths.get(slug);
+  if (!path) return null;
+  try {
+    const dbh = new DatabaseSync(path, { readOnly: true });
+    fruitDbs.set(slug, dbh);
+    return dbh;
+  } catch (e) {
+    console.warn(`Fruit-crop DB open failed ${slug}: ${e}`);
+    return null;
+  }
+}
+
 function loadFruitCrops() {
   fruitDbs.clear();
+  fruitDbPaths.clear();
   fruitIndex = null;
   if (existsSync(FRUIT_INDEX_PATH)) {
     try {
@@ -170,14 +189,11 @@ function loadFruitCrops() {
   const files = readdirSync(FRUIT_DIR).filter((f) => f.endsWith("_condensatome.sqlite"));
   for (const f of files) {
     const slug = basename(f, "_condensatome.sqlite");
-    const path = join(FRUIT_DIR, f);
-    try {
-      fruitDbs.set(slug, new DatabaseSync(path, { readOnly: true }));
-    } catch (e) {
-      console.warn(`Fruit-crop DB skip ${f}: ${e}`);
-    }
+    fruitDbPaths.set(slug, join(FRUIT_DIR, f));
   }
-  console.log(`Fruit-crop SQLite: ${fruitDbs.size} species under ${FRUIT_DIR}`);
+  console.log(
+    `Fruit-crop SQLite: ${fruitDbPaths.size} species registered (lazy-open) under ${FRUIT_DIR}`
+  );
   loadFruitCrossSpecies();
 }
 /** @type {Map<string, string>} */
@@ -741,7 +757,12 @@ function cropDbMeta(cropDb, path, joinKey) {
 
 function fruitCropsMeta() {
   const species = [];
-  for (const [slug, fdb] of fruitDbs.entries()) {
+  for (const slug of [...fruitDbPaths.keys()].sort()) {
+    const fdb = ensureFruitDb(slug);
+    if (!fdb) {
+      species.push({ slug, error: "unreadable" });
+      continue;
+    }
     try {
       const n = fdb.prepare("SELECT COUNT(*) AS n FROM proteins").get().n;
       const tiers = {};
@@ -763,10 +784,10 @@ function fruitCropsMeta() {
       species.push({ slug, error: "unreadable" });
     }
   }
-  species.sort((a, b) => String(a.slug).localeCompare(String(b.slug)));
   return {
     dir: FRUIT_DIR,
-    n_loaded: fruitDbs.size,
+    n_registered: fruitDbPaths.size,
+    n_open: fruitDbs.size,
     index: fruitIndex
       ? {
           n_scored_species: fruitIndex.n_scored_species,
@@ -2875,7 +2896,7 @@ app.get("/hooks", (req, res) => {
   const soyTier = String(req.query.soy_tier || "").trim().toUpperCase();
   const tomTier = String(req.query.tom_tier || "").trim().toUpperCase();
   const fruitTier = String(req.query.fruit_tier || "").trim().toUpperCase();
-  const fruitSlugs = [...fruitDbs.keys()].sort();
+  const fruitSlugs = [...fruitDbPaths.keys()].sort();
   const fruitSlug = String(req.query.fruit || fruitSlugs[0] || "").trim();
   const dbHooks = db
     .prepare(
@@ -2936,7 +2957,7 @@ app.get("/hooks", (req, res) => {
   let fruitSpeciesEm = fruitSlug || "fruit crop";
   let fruitProteome = "—";
   let fruitLabel = fruitSlug || "Fruit crop";
-  const fruitDb = fruitSlug && fruitDbs.has(fruitSlug) ? fruitDbs.get(fruitSlug) : null;
+  const fruitDb = fruitSlug ? ensureFruitDb(fruitSlug) : null;
   if (fruitDb) {
     try {
       const rows = fruitDb.prepare("SELECT key, value FROM meta").all();
@@ -3523,6 +3544,37 @@ app.get("/privacy", (_req, res) => {
   res.type("html").send(layout("Privacy", privacyPage()));
 });
 
+/** Yield so Fly health checks can answer during sync SQLite/JSON warm-up. */
+function yieldEventLoop() {
+  return new Promise((resolve) => setImmediate(resolve));
+}
+
+async function warmSidecarsSequentially() {
+  const steps = [
+    ["second-crop DBs", () => loadSecondCropDbs()],
+    ["fruit-crop index", () => loadFruitCrops()],
+    ["grape score background", () => ensureGrapeScoreBackground()],
+    ["tracks DB", () => openTracksDb()],
+    ["stress modules UI", () => loadStressModulesUi()],
+    ["atlas analyses UI", () => loadAtlasAnalysesUi()],
+    ["RBP UI tables", () => loadRbpUiTables()],
+    ["STRING neighbors", () => loadStringTopNeighbors()],
+    ["stress sidecar", () => loadStressSidecar()],
+    ["RBP sidecar", () => loadRbpSidecar()],
+    ["explainability", () => loadExplainability()],
+    ["InterPro entries", () => loadInterproEntries()],
+    ["FASTA index", () => loadFastaIndex(FASTA_PATH)],
+  ];
+  for (const [label, fn] of steps) {
+    await yieldEventLoop();
+    try {
+      await fn();
+    } catch (err) {
+      console.error(`${label} failed:`, err);
+    }
+  }
+}
+
 // Bind early so platform healthchecks succeed while secondary DBs + sidecars warm.
 app.listen(PORT, HOST, () => {
   console.log(
@@ -3534,38 +3586,16 @@ app.listen(PORT, HOST, () => {
   console.log(`Model: ${MODEL_PATH}`);
 });
 
-Promise.all([
-  Promise.resolve().then(() => loadSecondCropDbs()),
-  Promise.resolve().then(() => loadFruitCrops()),
-  loadFastaIndex(FASTA_PATH).catch((err) => {
-    console.error("FASTA index failed:", err);
-  }),
-  loadStringTopNeighbors().catch((err) => {
-    console.error("STRING top neighbors failed:", err);
-  }),
-  loadStressSidecar().catch((err) => {
-    console.error("Stress sidecar failed:", err);
-  }),
-  Promise.resolve().then(() => loadStressModulesUi()),
-  Promise.resolve().then(() => loadAtlasAnalysesUi()),
-  loadRbpSidecar().catch((err) => {
-    console.error("RBP sidecar failed:", err);
-  }),
-  Promise.resolve().then(() => loadRbpUiTables()),
-  loadExplainability().catch((err) => {
-    console.error("Explainability sidecar failed:", err);
-  }),
-  Promise.resolve().then(() => openTracksDb()),
-  loadInterproEntries().catch((err) => {
-    console.error("InterPro entries cache failed:", err);
-  }),
-  Promise.resolve().then(() => ensureGrapeScoreBackground()),
-]).finally(() => {
-  bootReady = true;
-  console.log(`FASTA sequences indexed: ${seqById.size}`);
-  console.log(`Explainability attributions: ${explainById.size}`);
-  console.log(`Grape score background: ${grapeScoresSorted?.length ?? 0}`);
-  const tc = getTracksCoverage();
-  if (tc) console.log(`Residue tracks coverage: ${JSON.stringify(tc)}`);
-  console.log("Boot sidecars ready");
-});
+warmSidecarsSequentially()
+  .catch((err) => {
+    console.error("Sidecar warm failed:", err);
+  })
+  .finally(() => {
+    bootReady = true;
+    console.log(`FASTA sequences indexed: ${seqById.size}`);
+    console.log(`Explainability attributions: ${explainById.size}`);
+    console.log(`Grape score background: ${grapeScoresSorted?.length ?? 0}`);
+    const tc = getTracksCoverage();
+    if (tc) console.log(`Residue tracks coverage: ${JSON.stringify(tc)}`);
+    console.log("Boot sidecars ready");
+  });

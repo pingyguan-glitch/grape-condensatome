@@ -1,5 +1,18 @@
 # Release notes
 
+## v1.11.4 (2026-11-29)
+
+Stabilize Fly.io live URL after #32 deploy was green but `https://grape-condensatome.fly.dev` still timed out / 502/503.
+
+- **Root cause hypothesis:** Fly clamps health `grace_period` to **1 m** (deploy WARN ignored the previous 5 m). App binds early and passes checks, then parallel sidecar warm (FASTA + many SQLite opens + JSON) spikes memory/page-cache on a **1 GiB** VM → OOM or event-loop stall → proxy 502/503/hang.
+- `fly.toml`: **2048 mb** RAM + **1024 mb** swap; `kill_timeout` 30 s; grace **1 m** (honest Fly cap); check interval 15 s.
+- `server.js`: sequential sidecar warm with `setImmediate` yields so `/api/health` stays responsive; **lazy-open** fruit-crop SQLite (register paths at boot).
+- Docs: owner ops commands `flyctl status/logs -a grape-condensatome` + re-run Fly Deploy.
+
+## v1.11.3 (2026-11-29)
+
+Fly deploy health-check timeout: slim `/api/health`, defer secondary DBs until after bind, `--ha=false`, longer deploy wait.
+
 ## v1.11.2 (2026-11-28)
 
 NAR Web Server path: **GitHub Actions → Fly.io** so the owner only pastes a token once.
