@@ -13,7 +13,7 @@ Agents **cannot** create your cloud account or mint deploy tokens. You (or a tea
 | Model weights | `data/model_formal.json` | Bundled in git / Docker (tiny) |
 | Proteome atlas | `data/grape_condensatome.sqlite` | ~100 MiB; bundled |
 | Static UI | `public/` | CSS, sample FASTA |
-| Health | `GET /api/health` | JSON; `ready` becomes true after sidecars warm |
+| Health | `GET /api/health` | Slim liveness (`ok`/`ready`/`version`); `?full=1` for diagnostics; `ready` after sidecars |
 | Score demo | `/score?example=1` | No login |
 
 No boot-time weight download is required for the default demo. Optional large caches (AlphaFold raw, OrthoDB dumps) are dockerignored and not needed for `/score` or the main atlas.
@@ -73,8 +73,9 @@ Do **not** paste tokens into chat. Store them in your password manager or Fly/Re
 
 - `force_https = true` — HTTPS :443 termination
 - `min_machines_running = 1`, `auto_stop_machines = "off"` — warm machine for proposal day; set `min_machines_running = 0` and `auto_stop_machines = "stop"` later to save credits
-- Health check: `GET /api/health`, 90 s grace
-- VM: 1 GB RAM shared CPU (SQLite + fruit-crop sidecars)
+- Health check: slim `GET /api/health`, 5 m grace, 10 s timeout; deploy `wait_timeout` 10 m
+- Deploy: Actions uses `flyctl deploy --remote-only --ha=false` (one machine)
+- VM: 1 GB RAM shared CPU (SQLite + fruit-crop sidecars warm after bind)
 
 ### ≥5-year maintenance story (honest)
 
@@ -117,7 +118,7 @@ docker run --rm -p 8080:8080 grape-condensatome
 | `/limitations` | Caveats |
 | `/license` | Full MIT text |
 | `/privacy` | FASTA retention / no public job listing |
-| `/api/health` | `{"ok":true,...}` |
+| `/api/health` | `{"ok":true,"ready":…,"version":…,"n":…}` (`?full=1` for atlas meta) |
 
 ## Related
 

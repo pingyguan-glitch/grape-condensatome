@@ -37,5 +37,7 @@ jobs:
             echo "::notice title=FLY_API_TOKEN missing::Paste a Fly deploy token into GitHub → Settings → Secrets and variables → Actions as FLY_API_TOKEN (after one-time fly apps create). See docs/DEPLOY.md."
             exit 0
           fi
-          flyctl deploy --remote-only
+          # Single machine (--ha=false): cheaper and avoids racing two cold boots
+          # against the health-check wait. fly.toml grace_period is 5m.
+          flyctl deploy --remote-only --ha=false
           echo "Deployed. Expected URL: https://grape-condensatome.fly.dev (confirm in Fly dashboard if app was renamed)."
