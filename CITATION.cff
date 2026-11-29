@@ -32,4 +32,4 @@ preferred-citation:
   authors:
     - family-names: Guan
       given-names: Pingyin
-  notes: "NAR Database draft in docs/MANUSCRIPT.md (software v1.11.2). Cite this software release and the companion MAP/LLPS screen when available. Independent host: Fly.io via docs/DEPLOY.md + GitHub Actions (paste FLY_API_TOKEN once); Cursor apps.grok.bot is gated. Zenodo DOI pending — see docs/ZENODO.md."
+  notes: "NAR Database draft in docs/MANUSCRIPT.md (software v1.11.4). Cite this software release and the companion MAP/LLPS screen when available. Independent host: Fly.io via docs/DEPLOY.md + GitHub Actions (paste FLY_API_TOKEN once); Cursor apps.grok.bot is gated. Zenodo DOI pending — see docs/ZENODO.md."

@@ -2,13 +2,13 @@
 
 Plant-aware LLPS propensity scoring (**PlantLLPS**) and a browsable *Vitis vinifera* condensatome atlas (**GrapeCondensatome**) for UniProt proteome **UP000009183**.
 
-[![Version](https://img.shields.io/badge/version-1.11.2-0B6E4F)](./VERSION)
+[![Version](https://img.shields.io/badge/version-1.11.4-0B6E4F)](./VERSION)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 [![Public atlas](https://img.shields.io/badge/NAR_host-Fly.io_paste_FLY__API__TOKEN-lightgrey)](./docs/DEPLOY.md)
 [![Cursor preview](https://img.shields.io/badge/Cursor_preview-gated-orange)](https://grape-condensatome.apps.grok.bot)
 [![Zenodo DOI](https://img.shields.io/badge/DOI-pending_Zenodo_publish-lightgrey)](./docs/ZENODO.md)
 
-**Version:** 1.11.2 · **License:** MIT · **Cite:** see [`CITATION.cff`](./CITATION.cff)
+**Version:** 1.11.4 · **License:** MIT · **Cite:** see [`CITATION.cff`](./CITATION.cff)
 
 > **NAR host:** Fly.io via GitHub Actions once the owner creates the app and pastes `FLY_API_TOKEN` (one-time) — see [`docs/DEPLOY.md`](./docs/DEPLOY.md). No invented public URL yet. Cursor preview [apps.grok.bot](https://grape-condensatome.apps.grok.bot) is **gated** and not proposal-ready. Zenodo DOI still pending ([`docs/ZENODO.md`](./docs/ZENODO.md)).
 
@@ -207,7 +207,7 @@ npm start
 
 Public hosting: Fly.io pending owner `FLY_API_TOKEN` (see [`docs/DEPLOY.md`](./docs/DEPLOY.md) / [`docs/HOSTING.md`](./docs/HOSTING.md)); Cursor preview **https://grape-condensatome.apps.grok.bot** is gated. Local `npm start` still works. **GitHub Pages will not work** (needs a SQLite server). Deploy configs: `fly.toml`, `.github/workflows/fly-deploy.yml`, `render.yaml`, `railway.toml`, `Dockerfile`.
 
-Code/weights/example deposit for Zenodo (tip **v1.11.0**): [`docs/ZENODO.md`](./docs/ZENODO.md) (`python3 scripts/export_zenodo_bundle.py [--parquet]`). Archives land under gitignored `dist/` — upload to Zenodo (or `scripts/zenodo_publish.py` with `ZENODO_ACCESS_TOKEN`); paste the real DOI into `CITATION.cff` after publish — do not invent one.
+Code/weights/example deposit for Zenodo (tip **v1.11.4**): [`docs/ZENODO.md`](./docs/ZENODO.md) (`python3 scripts/export_zenodo_bundle.py [--parquet]`). Archives land under gitignored `dist/` — upload to Zenodo (or `scripts/zenodo_publish.py` with `ZENODO_ACCESS_TOKEN`); paste the real DOI into `CITATION.cff` after publish — do not invent one.
 
 ## Benchmarks vs PSAP / LLPhyScore / PLAAC / ProX-style
 
@@ -267,7 +267,7 @@ Tag **`v0.3.0`** = hard negatives + LLPhyScore + UniProt joins + packaging.
 ## Still open (not claimed done)
 
 - Exact RBGD4 AGI  
-- Zenodo DOI (bundle ready for tip **v1.11.0** under `dist/`; mint on Zenodo then paste DOI — `docs/ZENODO.md`)  
+- Zenodo DOI (bundle ready for tip **v1.11.4** under `dist/`; mint on Zenodo then paste DOI — `docs/ZENODO.md`)  
 - Host hardening follow-up (publish review: resource exhaustion / data exposure — noted in `docs/HOSTING.md`)  
 - Broader splice-isoform annotation (UP000009183 is nearly 1:1 VIT↔accession; v1.5 deposits the rare multi-accession deltas); coexpression-only track  
 
