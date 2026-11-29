@@ -5,7 +5,7 @@ snapshot, sample FASTA, model weights, SQLite / tabular exports, checksums,
 citation metadata). This document does **not** invent a DOI.
 
 Until you publish on Zenodo and paste the real DOI back into the repo, cite the
-GitHub tip (e.g. `v1.11.0`) via [`CITATION.cff`](../CITATION.cff).
+GitHub tip (e.g. `v1.11.4`) via [`CITATION.cff`](../CITATION.cff).
 
 ## What goes in the deposit
 
@@ -31,9 +31,9 @@ Feature-ablation / experimental disorder weights stay in the GitHub repo under
 ## Build the bundle locally
 
 ```bash
-# From repo root (reads VERSION; tip 1.11.0)
+# From repo root (reads VERSION; tip 1.11.4)
 python3 scripts/export_zenodo_bundle.py
-# → dist/zenodo_1.11.0/  +  dist/grape-condensatome-zenodo-v1.11.0.{zip,tar.gz}
+# → dist/zenodo_1.11.4/  +  dist/grape-condensatome-zenodo-v1.11.4.{zip,tar.gz}
 
 # Optional Parquet (needs: pip install 'numpy>=2' pyarrow)
 python3 scripts/export_zenodo_bundle.py --parquet
@@ -47,13 +47,13 @@ python3 scripts/export_zenodo_bundle.py --dry-run
 The bundle directory is gitignored (`dist/`). **Do not** commit the archive to GitHub
 (GitHub soft limit ~100 MiB; the SQLite alone is already near that ceiling).
 
-Verified locally for **v1.11.0** (Cloud Agent run):
+Verified locally for **v1.11.4** (Cloud Agent run):
 
 | Artifact | Approx. size | Notes |
 |----------|-------------:|-------|
-| `dist/zenodo_1.11.0/` | folder | weights + SQLite + `code/` + sample FASTA + checksums |
-| `dist/grape-condensatome-zenodo-v1.11.0.zip` | ~92 MiB | upload this **or** the folder |
-| `dist/grape-condensatome-zenodo-v1.11.0.tar.gz` | ~91 MiB | alternate archive |
+| `dist/zenodo_1.11.4/` | folder | weights + SQLite + `code/` + sample FASTA + checksums |
+| `dist/grape-condensatome-zenodo-v1.11.4.zip` | ~92 MiB | upload this **or** the folder |
+| `dist/grape-condensatome-zenodo-v1.11.4.tar.gz` | ~91 MiB | alternate archive |
 | `examples/score_demo.fasta` | ~3 KiB | NAR Web Server sample input |
 | `code/` | scoring snapshot | Node Express + `plantllps` (copy weights/SQLite into `code/data/` to run) |
 | Proteins exported | **25 972** | matches atlas |
@@ -61,7 +61,7 @@ Verified locally for **v1.11.0** (Cloud Agent run):
 Re-run the script on your machine before upload if your tree moved. Verify:
 
 ```bash
-cd dist/zenodo_1.11.0
+cd dist/zenodo_1.11.4
 sha256sum -c SHA256SUMS.txt
 ```
 
@@ -74,18 +74,18 @@ Zenodo account (or a personal access token you never paste into chat).
 
 1. **Log in** at [https://zenodo.org](https://zenodo.org) (ORCID recommended).
 2. **New upload** → upload either:
-   - the folder contents under `dist/zenodo_1.11.0/`, or
-   - `dist/grape-condensatome-zenodo-v1.11.0.zip` (or `.tar.gz`).
+   - the folder contents under `dist/zenodo_1.11.4/`, or
+   - `dist/grape-condensatome-zenodo-v1.11.4.zip` (or `.tar.gz`).
 3. **Metadata** (suggested):
-   - **Title:** PlantLLPS and GrapeCondensatome (v1.11.0)
+   - **Title:** PlantLLPS and GrapeCondensatome (v1.11.4)
    - **Upload type:** Software (or Dataset)
    - **Creators:** Pingyin Guan (ORCID `0000-0003-4890-3412`)
    - **Description:** paste the abstract from `CITATION.cff` + note paste-FASTA `/score`, sample FASTA, and that gold AUCs are partially in-sample; composition-proxy disorder is the production default
-   - **Version:** `1.11.0`
+   - **Version:** `1.11.4`
    - **License:** MIT
    - **Related identifiers:** GitHub repo  
      `https://github.com/pingyguan-glitch/grape-condensatome`  
-     and tip / tag `v1.11.0`
+     and tip / tag `v1.11.4`
    - **Keywords:** liquid-liquid phase separation; condensatome; Vitis vinifera; PlantLLPS; web server
 4. **Save draft** → review files + `SHA256SUMS.txt`.
 5. **Publish** (the one click). Zenodo assigns a DOI of the form `10.5281/zenodo.<digits>`.
@@ -101,9 +101,9 @@ with scopes `deposit:write` and `deposit:actions`. Then:
 export ZENODO_ACCESS_TOKEN=…   # or ZENODO_TOKEN — never commit this
 python3 scripts/export_zenodo_bundle.py
 # Draft only (review on Zenodo, then Publish in the UI):
-python3 scripts/zenodo_publish.py --archive dist/grape-condensatome-zenodo-v1.11.0.zip
+python3 scripts/zenodo_publish.py --archive dist/grape-condensatome-zenodo-v1.11.4.zip
 # Or mint immediately:
-python3 scripts/zenodo_publish.py --archive dist/grape-condensatome-zenodo-v1.11.0.zip --publish
+python3 scripts/zenodo_publish.py --archive dist/grape-condensatome-zenodo-v1.11.4.zip --publish
 ```
 
 If the token is missing, the script exits with code 2 and prints the path of the
@@ -116,7 +116,7 @@ these steps.
 ### Concept DOI vs version DOI
 
 Zenodo also shows a **Concept DOI** that always resolves to the latest version.
-Prefer citing the **version DOI** for `v1.11.0` in papers; keep the Concept DOI
+Prefer citing the **version DOI** for `v1.11.4` in papers; keep the Concept DOI
 for “latest release” badges if desired.
 
 ## Paste the DOI back into the repo
@@ -127,7 +127,7 @@ After publish, edit [`CITATION.cff`](../CITATION.cff) and uncomment / set:
 identifiers:
   - type: doi
     value: "10.5281/zenodo.PASTE_REAL_ID_HERE"
-    description: "Zenodo deposit for PlantLLPS + GrapeCondensatome v1.11.0"
+    description: "Zenodo deposit for PlantLLPS + GrapeCondensatome v1.11.4"
 ```
 
 Also update:
@@ -135,7 +135,7 @@ Also update:
 1. Project store honesty line in `docs/grape-condensatome-prototype.md` (DOI pending → DOI set), if used.
 2. Root `README.md` Zenodo badge (pending → real DOI).
 3. `docs/MANUSCRIPT.md` `[ZENODO_DOI — pending]` placeholders.
-4. Commit, tag a patch release if you want the DOI in a git tag (e.g. `v1.11.1`), or amend release notes.
+4. Commit, tag a patch release if you want the DOI in a git tag (e.g. `v1.11.5`), or amend release notes.
 
 **Placeholder DOIs, example DOIs, or `10.5281/zenodo.XXXXXXX` must never be committed as real identifiers.**
 

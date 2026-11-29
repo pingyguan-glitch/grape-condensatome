@@ -4,7 +4,7 @@
 Requires a personal access token (never commit tokens):
 
     export ZENODO_ACCESS_TOKEN=…   # or ZENODO_TOKEN
-    python3 scripts/zenodo_publish.py --archive dist/grape-condensatome-zenodo-v1.11.0.zip
+    python3 scripts/zenodo_publish.py --archive dist/grape-condensatome-zenodo-v1.11.4.zip
 
 Dry-run (no network writes beyond auth check):
 
