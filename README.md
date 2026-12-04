@@ -27,7 +27,9 @@ Author: Pingyin Guan (College of Horticulture, China Agricultural University; OR
 | Proteome TSV | Zenodo bundle / local export | flat table (gitignored; rebuild from SQLite or `export_zenodo_bundle.py`) |
 | Node web UI | `server.js` + `lib/` + `public/` | Express + `node:sqlite` (Node ≥22); paste-FASTA `/score` + `/api/score` |
 | Web scoring docs | [`docs/WEB_SCORING.md`](./docs/WEB_SCORING.md) | Caps, percentiles, methods/limitations pages, sample FASTA |
-| OpenAPI (score API) | [`docs/openapi.yaml`](./docs/openapi.yaml) | Minimal `POST /api/score` + `GET /api/health`; also `/openapi.yaml` |
+| OpenAPI (score API) | [`docs/openapi.yaml`](./docs/openapi.yaml) | Minimal `POST /api/score` + `GET /api/health` + `GET /api/protein/{id}`; also `/openapi.yaml` |
+| Python score client | [`examples/score_client.py`](./examples/score_client.py) | Stdlib `urllib` template for Fly / localhost `POST /api/score` |
+| Protein summary | `/summary/:id` · `GET /api/protein/:id` | Aggregated PlantLLPS + atlas joins (no new science); linked from search/score |
 | Benchmarks | `data/benchmarks/` | gold vs LLPhyScore + **native PSAP** + family hold-out / transfer + **feature ablation** + **fair NAR+ suite** |
 | Fair leaderboard | [`docs/BENCHMARK_LEADERBOARD.md`](./docs/BENCHMARK_LEADERBOARD.md) | leakage-controlled PlantLLPS vs PSAP / LLPhy / PLAAC / ProX-style |
 | Experimental models | `data/experimental/` | optional metapredict / AF-pLDDT disorder retrains (**not** production default) |
@@ -96,10 +98,28 @@ npm start
 # → http://127.0.0.1:8765/  (HOST/PORT env; default 0.0.0.0:8765)
 # Routes: /compare, /gold, /map, /hooks (Ath/rice + soybean/tomato/fruit crops), /network (STRING),
 #         /expression, /modules (stress DE enrichment), /analyses (atlas analyses),
-#         /rbp (RNA-binding crosswalk), /download, /protein/:id
+#         /rbp (RNA-binding crosswalk), /download, /summary/:id, /protein/:id
 # API:    GET /api/download?tier=A&evidence=llps|rbp|rg&format=tsv|fasta
-#         POST /api/score  ·  GET /openapi.yaml  (see docs/openapi.yaml)
+#         POST /api/score  ·  GET /api/protein/:id  ·  GET /openapi.yaml
 ```
+
+## Programmatic scoring (Python template)
+
+Stdlib-only client (no `requests` required). Points at the public Fly host by default; use `--local` after `npm start`.
+
+```bash
+# Public host
+python3 examples/score_client.py
+python3 examples/score_client.py --fasta public/examples/score_demo.fasta
+
+# Local server (http://127.0.0.1:8765)
+python3 examples/score_client.py --local --fasta public/examples/score_demo.fasta
+
+# Single raw sequence
+python3 examples/score_client.py --sequence MTMTHWPKILFCFSLPNVSL --id DEMO
+```
+
+OpenAPI: [`docs/openapi.yaml`](./docs/openapi.yaml) (also `/openapi.yaml`). Atlas protein summary: `/summary/F6HET4` or `GET /api/protein/F6HET4`.
 
 ## RNA-binding crosswalk (NAR nucleic-acid layer)
 

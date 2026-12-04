@@ -312,7 +312,10 @@ function scoreOutboundLinksHtml(proteinId) {
     const p = getProtein(db, id);
     if (p?.protein_id) {
       links.push(
-        `<a href="/protein/${encodeURIComponent(p.protein_id)}">Atlas</a>`
+        `<a href="/summary/${encodeURIComponent(p.protein_id)}">Summary</a>`
+      );
+      links.push(
+        `<a href="/protein/${encodeURIComponent(p.protein_id)}">Atlas detail</a>`
       );
     }
   } catch {
@@ -328,6 +331,247 @@ function scoreOutboundLinksHtml(proteinId) {
     `<a href="https://github.com/pingyguan-glitch/grape-condensatome" target="_blank" rel="noopener">GitHub tip</a>`
   );
   return `<p class="score-outlinks muted">Links: ${links.join(" · ")}</p>`;
+}
+
+/** Stress RNA-seq one-liner from deposited expr_stress sidecar. */
+function stressHitSummary(exprStress) {
+  if (!exprStress || typeof exprStress !== "object") return null;
+  const hits = [];
+  for (const [acc, info] of Object.entries(exprStress)) {
+    const n = Number(info?.n_significant ?? 0);
+    const label = info?.stress || info?.title || acc;
+    if (n > 0) hits.push(`${label} (${n} sig. contrast${n === 1 ? "" : "s"})`);
+  }
+  if (!hits.length) return null;
+  return hits.slice(0, 3).join("; ");
+}
+
+/** Light module-hub hit from deposited ui_tables.json (hub_protein_id only). */
+function stressModuleHitNote(proteinId) {
+  const ui = getStressModulesUi();
+  const mods = ui?.modules;
+  if (!Array.isArray(mods) || !mods.length) return null;
+  const id = String(proteinId || "");
+  const hits = [];
+  for (const m of mods) {
+    if (String(m.hub_protein_id || "") === id) {
+      hits.push(`${m.module_id} hub`);
+      if (hits.length >= 3) break;
+    }
+  }
+  return hits.length ? hits.join(", ") : null;
+}
+
+/**
+ * Aggregate existing atlas fields into ≤5 English “read this first” lines.
+ * No new science — only deposited scores / joins / badges.
+ */
+function proteinReadSummaryLines(p) {
+  const lines = [];
+  const gene = p.gene_name ? ` (${p.gene_name})` : "";
+  const name = p.protein_name || "Unnamed UniProt entry";
+  const pct =
+    p.percentile != null && Number.isFinite(Number(p.percentile))
+      ? Number(p.percentile).toFixed(1)
+      : null;
+  lines.push(
+    `${p.protein_id}${gene}: ${name}. PlantLLPS ${fmtScore(p.score)} · tier ${
+      p.tier || "?"
+    }${pct != null ? ` · grape percentile ${pct}` : ""}` +
+      (Number(p.map65_tail_like) >= 0.5 ? " · MAP65-tail-like grammar flagged." : ".")
+  );
+
+  const comps = [];
+  if (p.score_psap != null && Number.isFinite(Number(p.score_psap))) {
+    comps.push(`PSAP ${fmtScore(p.score_psap)}`);
+  }
+  if (
+    p.score_llphyscore_percentile != null &&
+    Number.isFinite(Number(p.score_llphyscore_percentile))
+  ) {
+    comps.push(`LLPhyScore %ile ${fmtScore(p.score_llphyscore_percentile)}`);
+  }
+  if (p.plaac_nllr_approx != null && Number.isFinite(Number(p.plaac_nllr_approx))) {
+    comps.push(`PLAAC≈ NLLR ${fmtScore(p.plaac_nllr_approx)}`);
+  }
+  if (comps.length) {
+    lines.push(
+      `Comparators (deposited): ${comps.join(" · ")}` +
+        (p.comparator_set ? ` [${p.comparator_set}]` : " (gold-only set when marked).")
+    );
+  } else {
+    lines.push(
+      "Comparators: no deposited PSAP / LLPhyScore / PLAAC values for this accession."
+    );
+  }
+
+  const idrN = p.idr_n_residues != null ? Number(p.idr_n_residues) : null;
+  const disorderBits = [
+    p.frac_disorder_proxy != null
+      ? `disorder proxy ${fmtScore(p.frac_disorder_proxy)}`
+      : null,
+    p.frac_disorder_metapredict != null
+      ? `metapredict frac ${fmtScore(p.frac_disorder_metapredict)}`
+      : null,
+    p.af_mean_plddt != null ? `AF mean pLDDT ${fmtScore(p.af_mean_plddt)}` : null,
+    p.af_frac_very_low != null
+      ? `AF frac<pLDDT50 ${fmtScore(p.af_frac_very_low)}`
+      : null,
+    idrN != null && Number.isFinite(idrN)
+      ? `IDR residues ${idrN}${p.idr_sources ? ` (${p.idr_sources})` : ""}`
+      : null,
+  ].filter(Boolean);
+  lines.push(
+    disorderBits.length
+      ? `Disorder / structure rails: ${disorderBits.join(" · ")}.`
+      : "Disorder / structure rails: not deposited for this accession."
+  );
+
+  const evidence = [];
+  if (Number(p.llps_gold) > 0) evidence.push("curated LLPS gold join");
+  if (Number(p.ext_llps_unique) === 1) {
+    evidence.push("unique vs PhaSePro/LLPSDB/DrLLPS/CD-CODE under deposit rules");
+  } else if (p.ext_llps_dbs) {
+    evidence.push(`shared external LLPS DBs: ${p.ext_llps_dbs}`);
+  } else {
+    evidence.push("no external LLPS DB match under deposit rules");
+  }
+  if (Number(p.rbp_flag) > 0) {
+    evidence.push(
+      `RBP triage (${(p.rbp?.sources || []).join(", ") || "see /rbp"})`
+    );
+  }
+  if (p.rbp?.rg_motif_call) evidence.push("RG/RGG motif call");
+  lines.push(`Evidence badges: ${evidence.join("; ")}.`);
+
+  const ortho = [];
+  if (p.ortholog_ath) {
+    ortho.push(
+      `Ath ${p.ortholog_ath}${p.ortholog_ath_gene ? ` (${p.ortholog_ath_gene})` : ""}`
+    );
+  }
+  if (p.ortholog_gma) {
+    ortho.push(
+      `soy ${p.ortholog_gma}${
+        p.ortholog_gma_tier ? ` tier ${p.ortholog_gma_tier}` : ""
+      }`
+    );
+  }
+  if (p.ortholog_sly) {
+    ortho.push(
+      `tomato ${p.ortholog_sly}${
+        p.ortholog_sly_tier ? ` tier ${p.ortholog_sly_tier}` : ""
+      }`
+    );
+  }
+  const stress = stressHitSummary(p.expr_stress);
+  const modHit = stressModuleHitNote(p.protein_id);
+  const tail = [];
+  if (ortho.length) tail.push(`Orthologs: ${ortho.join("; ")}`);
+  else tail.push("Orthologs: none deposited");
+  if (stress) tail.push(`stress DE: ${stress}`);
+  if (modHit) tail.push(`stress-module note: ${modHit}`);
+  if (p.expr_mean_tpm != null && Number.isFinite(Number(p.expr_mean_tpm))) {
+    tail.push(`berry mean TPM ${Number(p.expr_mean_tpm).toFixed(2)}`);
+  }
+  lines.push(`${tail.join(" · ")}.`);
+  return lines.slice(0, 5);
+}
+
+/** Compact JSON used by /api/protein/:id (summary fields only). */
+function proteinSummaryPayload(p) {
+  return {
+    ok: true,
+    protein_id: p.protein_id,
+    gene_name: p.gene_name || "",
+    protein_name: p.protein_name || "",
+    length: p.length,
+    tier: p.tier,
+    score: p.score,
+    score_companion: p.score_companion,
+    score_logistic: p.score_logistic,
+    percentile: p.percentile,
+    map65_tail_like: p.map65_tail_like,
+    frac_disorder_proxy: p.frac_disorder_proxy,
+    frac_disorder_metapredict: p.frac_disorder_metapredict,
+    af_mean_plddt: p.af_mean_plddt,
+    af_frac_very_low: p.af_frac_very_low,
+    idr_n_residues: p.idr_n_residues,
+    idr_sources: p.idr_sources || "",
+    score_psap: p.score_psap,
+    score_llphyscore_percentile: p.score_llphyscore_percentile,
+    plaac_nllr_approx: p.plaac_nllr_approx,
+    comparator_set: p.comparator_set || "",
+    llps_gold: Number(p.llps_gold) > 0,
+    ext_llps_unique: Number(p.ext_llps_unique) === 1,
+    ext_llps_dbs: p.ext_llps_dbs || "",
+    rbp_flag: Number(p.rbp_flag) > 0,
+    rg_motif: Boolean(p.rbp?.rg_motif_call),
+    ortholog_ath: p.ortholog_ath || "",
+    ortholog_gma: p.ortholog_gma || "",
+    ortholog_sly: p.ortholog_sly || "",
+    cross_crop_family: p.cross_crop_family || "",
+    orthodb_id: p.orthodb_id || "",
+    expr_mean_tpm: p.expr_mean_tpm,
+    read_summary: proteinReadSummaryLines(p),
+    links: {
+      summary: `/summary/${encodeURIComponent(p.protein_id)}`,
+      detail: `/protein/${encodeURIComponent(p.protein_id)}`,
+      uniprot: `https://www.uniprot.org/uniprotkb/${encodeURIComponent(p.protein_id)}/entry`,
+    },
+  };
+}
+
+function proteinSummaryCardHtml(p, { mode = "detail" } = {}) {
+  const lines = proteinReadSummaryLines(p);
+  const list = lines
+    .map((line, i) => `<li><span class="summary-n">${i + 1}.</span> ${esc(line)}</li>`)
+    .join("");
+  const badges = `${
+    Number(p.llps_gold) > 0 ? `<span class="badge gold">LLPS evidence</span>` : ""
+  }${extLlpsBadgesHtml(p)}${
+    Number(p.rbp_flag) > 0 ? `<span class="badge rbp">RBP evidence</span>` : ""
+  }${p.rbp?.rg_motif_call ? `<span class="badge rg">RG/RGG</span>` : ""}`;
+  const nav =
+    mode === "summary"
+      ? `<p><a href="/protein/${encodeURIComponent(p.protein_id)}">Full atlas detail</a>
+           · <a href="/api/protein/${encodeURIComponent(p.protein_id)}">summary JSON</a>
+           · <a href="https://www.uniprot.org/uniprotkb/${encodeURIComponent(
+             p.protein_id
+           )}/entry" target="_blank" rel="noopener">UniProt</a>
+           · <a href="/search?q=${encodeURIComponent(p.protein_id)}">Search</a></p>`
+      : `<p><a href="/summary/${encodeURIComponent(p.protein_id)}">Open summary view</a>
+           · <a href="/api/protein/${encodeURIComponent(p.protein_id)}">summary JSON</a></p>`;
+  return `
+    <div class="card protein-summary" id="read-summary">
+      <h2>${mode === "summary" ? "Protein summary" : "Read this first"}
+        <span class="mono">${esc(p.protein_id)}</span> ${badges}</h2>
+      <p class="muted">Aggregated from deposited PlantLLPS scores + atlas joins
+         (comparators, IDR/AF, crosswalk, RBP, orthologs, stress). Hypothesis generator —
+         not wet-lab proof. <a href="/limitations">Limitations</a>.</p>
+      <ol class="read-summary">${list}</ol>
+      <div class="features summary-grid">
+        <div><span class="k">PlantLLPS</span><span class="v">${fmtScore(p.score)}</span></div>
+        <div><span class="k">Tier</span><span class="v"><span class="tier ${esc(
+          p.tier || "?"
+        )}">${esc(p.tier || "?")}</span></span></div>
+        <div><span class="k">Percentile</span><span class="v">${fmtPct(p.percentile)}</span></div>
+        <div><span class="k">MAP65-like</span><span class="v">${fmtScore(
+          p.map65_tail_like
+        )}</span></div>
+        <div><span class="k">PSAP</span><span class="v">${fmtScore(p.score_psap)}</span></div>
+        <div><span class="k">LLPhy %ile</span><span class="v">${fmtScore(
+          p.score_llphyscore_percentile
+        )}</span></div>
+        <div><span class="k">metapredict</span><span class="v">${fmtScore(
+          p.frac_disorder_metapredict
+        )}</span></div>
+        <div><span class="k">AF pLDDT&lt;50</span><span class="v">${fmtScore(
+          p.af_frac_very_low
+        )}</span></div>
+      </div>
+      ${nav}
+    </div>`;
 }
 
 function citationBlurbHtml() {
@@ -754,7 +998,9 @@ function proteinTable(rows, empty = "No proteins found.") {
           ? `<span class="badge rg" title="${esc(r.rbp.rg_motif_note || "RG/RGG motif call")}">RG</span>`
           : "";
       return `<tr>
-        <td class="mono"><a href="/protein/${pid}">${pid}</a> ${gold}${xwalk}${rbpBadge}${rgBadge}</td>
+        <td class="mono"><a href="/summary/${pid}">${pid}</a>
+          <a class="muted" href="/protein/${pid}" title="Full atlas detail">detail</a>
+          ${gold}${xwalk}${rbpBadge}${rgBadge}</td>
         <td class="mono">${gene}</td>
         <td><span class="tier ${tier}">${tier}</span></td>
         <td>${fmtScore(r.score)}</td>
@@ -1188,11 +1434,16 @@ app.get("/", (_req, res) => {
          paste any plant FASTA on <a href="/score">/score</a> — with the grapevine condensatome
          as a demonstration atlas (UniProt UP000009183).</p>
       <p><a href="/score?example=1">/score sample</a>
+         · <a href="/summary/F6HET4">/summary/F6HET4</a>
          · <a href="/methods">/methods</a>
          · <a href="/limitations">/limitations</a>
          · <a href="/license">MIT License</a>
          · <a href="/privacy">Privacy (FASTA)</a>
          · <a href="/openapi.yaml">OpenAPI</a></p>
+      <p class="muted">Programmatic scoring:
+         <span class="mono">python3 examples/score_client.py</span>
+         (Fly default) or <span class="mono">--local</span> after
+         <span class="mono">npm start</span> — see README.</p>
       <p class="muted"><strong>License:</strong> MIT — free to use, copy, modify, and redistribute
          under the terms in <a href="/license">/license</a> (full text also in the repository
          <span class="mono">LICENSE</span> file). ${citationBlurbHtml()}.</p>
@@ -1708,6 +1959,54 @@ app.get("/api/protein/:id/tracks", (req, res) => {
   });
 });
 
+/** Aggregated atlas summary JSON (scores + joins; no new science). */
+app.get("/api/protein/:id", (req, res) => {
+  const p = getProtein(db, req.params.id);
+  if (!p) {
+    return res.status(404).json({
+      ok: false,
+      error: "not_found",
+      protein_id: String(req.params.id || "").trim(),
+    });
+  }
+  res.json(proteinSummaryPayload(p));
+});
+
+/** One-screen readable summary for a UniProt / atlas accession. */
+app.get("/summary/:id", (req, res) => {
+  const p = getProtein(db, req.params.id);
+  if (!p) {
+    return res
+      .status(404)
+      .type("html")
+      .send(
+        layout(
+          "Missing",
+          `<div class="card"><p>Protein <span class="mono">${esc(
+            req.params.id
+          )}</span> not in the grape atlas DB.
+             Try <a href="/search?q=${encodeURIComponent(
+               String(req.params.id || "")
+             )}">search</a> or
+             <a href="/score">score FASTA</a>.</p></div>`
+        )
+      );
+  }
+  const body = `
+    ${proteinSummaryCardHtml(p, { mode: "summary" })}
+    <div class="card" style="margin-top:1rem">
+      <h3>Identity</h3>
+      <p><strong>${esc(p.gene_name || "—")}</strong>
+         · <span class="tier ${esc(p.tier)}">${esc(p.tier)}</span>
+         · length ${esc(p.length)}</p>
+      <p>${esc(p.protein_name || "No UniProt protein name in DB.")}</p>
+      <p><span class="muted">Links:</span> ${genomeLinksHtml(p)}</p>
+      <p class="muted">Family: <strong>${esc(p.cross_crop_family || "—")}</strong>
+         · OrthoDB: <span class="mono">${esc(p.orthodb_id || "—")}</span></p>
+    </div>`;
+  res.type("html").send(layout(`Summary ${p.protein_id}`, body));
+});
+
 app.get("/protein/:id", (req, res) => {
   const p = getProtein(db, req.params.id);
   if (!p) {
@@ -1818,7 +2117,8 @@ app.get("/protein/:id", (req, res) => {
     )
     .join("");
   const body = `
-    <div class="detail-hero">
+    ${proteinSummaryCardHtml(p, { mode: "detail" })}
+    <div class="detail-hero" style="margin-top:1rem">
       <div class="card">
         <h2 class="mono">${esc(p.protein_id)}
           ${

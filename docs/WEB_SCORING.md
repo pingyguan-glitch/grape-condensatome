@@ -17,7 +17,16 @@ JSON: `POST /api/score` with `{ "fasta": ">id\\nSEQ..." }`.
 
 Minimal OpenAPI: [`openapi.yaml`](./openapi.yaml) (also served at `/openapi.yaml`).
 
+Python template (stdlib `urllib`): [`examples/score_client.py`](../examples/score_client.py)
+
+```bash
+python3 examples/score_client.py                                          # https://grape-condensatome.fly.dev
+python3 examples/score_client.py --local --fasta public/examples/score_demo.fasta
+```
+
 Sample input: [`public/examples/score_demo.fasta`](../public/examples/score_demo.fasta).
+
+Atlas UniProt accessions: one-screen summary at `/summary/:id` (and `GET /api/protein/:id`); full detail remains `/protein/:id`. Search rows and score outbound links point at the summary when the id is in the grape DB.
 
 ## Parity with CLI
 
@@ -56,5 +65,7 @@ Larger jobs: `python3 -m plantllps score …`.
 - License (MIT full text): `/license`
 - Privacy (FASTA retention / no public job listing): `/privacy`
 - OpenAPI: `/openapi.yaml`
+- Python client: `examples/score_client.py`
+- Protein summary: `/summary/:id` · `GET /api/protein/:id`
 
 Independent HTTPS deploy (Fly.io recommended): [`DEPLOY.md`](./DEPLOY.md).

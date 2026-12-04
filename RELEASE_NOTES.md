@@ -1,5 +1,13 @@
 # Release notes
 
+## v1.11.4 tip polish (Python client + protein summary)
+
+NAR suggested polish on tip **v1.11.4** (no version bump; Zenodo DOI still pending — no invented DOI).
+
+- Stdlib Python client [`examples/score_client.py`](./examples/score_client.py) for `POST /api/score` against `https://grape-condensatome.fly.dev` or `--local` (`http://127.0.0.1:8765`); documented in README / WEB_SCORING.
+- Protein summary view `/summary/:id` + `GET /api/protein/:id`: aggregates deposited PlantLLPS / comparator / IDR-AF / crosswalk / RBP / ortholog / stress fields into a ≤5-line “read this first” card (also atop `/protein/:id`). Search tables + score outbound links prefer Summary.
+- OpenAPI extended with `GET /api/protein/{id}`.
+
 ## v1.11.4 tip polish (NAR easy web polish)
 
 Easy NAR Web Server polish on tip **v1.11.4** (no version bump; Zenodo DOI still pending).

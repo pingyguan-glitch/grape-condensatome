@@ -374,3 +374,25 @@ tr:hover td { background: #f7f3ea; }
 .score-outlinks { margin: 0.35rem 0 0.6rem; }
 .score-gloss-legend { font-size: 0.88rem; }
 input[type=file] { font: inherit; max-width: 100%; }
+
+.protein-summary .read-summary {
+  margin: 0.75rem 0 1rem;
+  padding-left: 0;
+  list-style: none;
+}
+.protein-summary .read-summary li {
+  margin: 0.45rem 0;
+  padding-left: 1.6rem;
+  position: relative;
+  max-width: 52rem;
+}
+.protein-summary .summary-n {
+  position: absolute;
+  left: 0;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+}
+.protein-summary .summary-grid {
+  margin: 0.5rem 0 0.75rem;
+}
