@@ -185,3 +185,62 @@ paths:
                     type: string
                   limits:
                     type: object
+  /api/protein/{id}:
+    get:
+      summary: Aggregated atlas protein summary
+      operationId: getProteinSummary
+      description: |
+        Compact JSON for a grape atlas UniProt accession: PlantLLPS scores,
+        comparators, disorder/AF rails, crosswalk/RBP badges, orthologs, and a
+        ≤5-line English read_summary. Reuses deposited DB fields only (no new
+        science). HTML: `/summary/{id}` (readable) and `/protein/{id}` (full detail).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+          example: F6HET4
+      responses:
+        "200":
+          description: Summary payload
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, protein_id, read_summary]
+                properties:
+                  ok:
+                    type: boolean
+                  protein_id:
+                    type: string
+                  gene_name:
+                    type: string
+                  protein_name:
+                    type: string
+                  tier:
+                    type: string
+                  score:
+                    type: number
+                  percentile:
+                    type: number
+                  read_summary:
+                    type: array
+                    items:
+                      type: string
+                  links:
+                    type: object
+        "404":
+          description: Accession not in grape atlas SQLite
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                    example: false
+                  error:
+                    type: string
+                  protein_id:
+                    type: string
