@@ -27,6 +27,7 @@ Author: Pingyin Guan (College of Horticulture, China Agricultural University; OR
 | Proteome TSV | Zenodo bundle / local export | flat table (gitignored; rebuild from SQLite or `export_zenodo_bundle.py`) |
 | Node web UI | `server.js` + `lib/` + `public/` | Express + `node:sqlite` (Node ≥22); paste-FASTA `/score` + `/api/score` |
 | Web scoring docs | [`docs/WEB_SCORING.md`](./docs/WEB_SCORING.md) | Caps, percentiles, methods/limitations pages, sample FASTA |
+| OpenAPI (score API) | [`docs/openapi.yaml`](./docs/openapi.yaml) | Minimal `POST /api/score` + `GET /api/health`; also `/openapi.yaml` |
 | Benchmarks | `data/benchmarks/` | gold vs LLPhyScore + **native PSAP** + family hold-out / transfer + **feature ablation** + **fair NAR+ suite** |
 | Fair leaderboard | [`docs/BENCHMARK_LEADERBOARD.md`](./docs/BENCHMARK_LEADERBOARD.md) | leakage-controlled PlantLLPS vs PSAP / LLPhy / PLAAC / ProX-style |
 | Experimental models | `data/experimental/` | optional metapredict / AF-pLDDT disorder retrains (**not** production default) |
@@ -97,6 +98,7 @@ npm start
 #         /expression, /modules (stress DE enrichment), /analyses (atlas analyses),
 #         /rbp (RNA-binding crosswalk), /download, /protein/:id
 # API:    GET /api/download?tier=A&evidence=llps|rbp|rg&format=tsv|fasta
+#         POST /api/score  ·  GET /openapi.yaml  (see docs/openapi.yaml)
 ```
 
 ## RNA-binding crosswalk (NAR nucleic-acid layer)

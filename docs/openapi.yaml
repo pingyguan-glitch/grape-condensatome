@@ -1,0 +1,187 @@
+openapi: 3.0.3
+info:
+  title: PlantLLPS / GrapeCondensatome scoring API
+  description: |
+    Minimal OpenAPI for the anonymous paste-FASTA PlantLLPS scorer.
+    Plant-wide sequence scoring (any plant FASTA); the grapevine atlas is a
+    demonstration condensatome. No authentication. Zenodo DOI pending — cite tip
+    via CITATION.cff / GitHub (tool version in /api/health).
+  version: "1.11.4"
+  license:
+    name: MIT
+    url: https://github.com/pingyguan-glitch/grape-condensatome/blob/main/LICENSE
+  contact:
+    name: Pingyin Guan
+    url: https://github.com/pingyguan-glitch/grape-condensatome
+servers:
+  - url: https://grape-condensatome.fly.dev
+    description: Public Fly.io host
+  - url: http://127.0.0.1:8765
+    description: Local npm start
+paths:
+  /api/health:
+    get:
+      summary: Liveness / version
+      operationId: getHealth
+      parameters:
+        - name: full
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: ["1", "true"]
+          description: When set, include sidecar/meta detail (heavier).
+      responses:
+        "200":
+          description: Service is up
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, version]
+                properties:
+                  ok:
+                    type: boolean
+                  ready:
+                    type: boolean
+                  version:
+                    type: string
+                    example: "1.11.4"
+                  n:
+                    type: integer
+                    description: Proteins in the grape atlas SQLite
+  /api/score:
+    post:
+      summary: Score one or more FASTA sequences with PlantLLPS v13
+      operationId: postScore
+      description: |
+        Synchronous scoring. Caps default to ≤25 sequences, 20–8000 aa each,
+        ≤50000 total residues (see response `limits` and docs/WEB_SCORING.md).
+        Sequences are request-memory only — not written to the proteome DB.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                fasta:
+                  type: string
+                  description: Multi-FASTA text (preferred)
+                  example: ">F6HET4\nMTMTHWPKILFCFSLPNVSLMRGICPPFCHQQIWDEVGESDEERDKMLLQLEQECLDVYK"
+                protein_id:
+                  type: string
+                  description: Default id when paste has no FASTA header
+                  default: QUERY
+                sequence:
+                  type: string
+                  description: Alternate single-sequence body (used if fasta omitted)
+                sequences:
+                  type: array
+                  description: Alternate structured body (used if fasta omitted)
+                  items:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                      sequence:
+                        type: string
+            examples:
+              sampleMap65:
+                summary: MAP65-1-class sample header
+                value:
+                  fasta: ">F6HET4\nMTMTHWPKILFCFSLPNVSLMRGICPPFCHQQIWDEVGESDEERDKMLLQLEQECLDVYK"
+      responses:
+        "200":
+          description: Scores computed
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, version, n, results]
+                properties:
+                  ok:
+                    type: boolean
+                    example: true
+                  version:
+                    type: string
+                  model_mode:
+                    type: string
+                    example: hybrid
+                  model_note:
+                    type: string
+                    nullable: true
+                  n_features:
+                    type: integer
+                  feature_names:
+                    type: array
+                    items:
+                      type: string
+                  limits:
+                    type: object
+                  background:
+                    type: object
+                    properties:
+                      source:
+                        type: string
+                      n:
+                        type: integer
+                      percentile_definition:
+                        type: string
+                  elapsed_ms:
+                    type: integer
+                  n:
+                    type: integer
+                  results:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        protein_id:
+                          type: string
+                        length:
+                          type: integer
+                        score_plantllps:
+                          type: number
+                          description: Hybrid PlantLLPS score (0.5 companion + 0.5 logistic when trained)
+                        score_companion:
+                          type: number
+                        score_logistic:
+                          type: number
+                        tier:
+                          type: string
+                          description: A–D grape-background tier
+                        percentile_grape:
+                          type: number
+                          description: Empirical CDF vs UP000009183 PlantLLPS scores
+                        percentile_batch:
+                          type: number
+                          description: Within-paste rank percentile when n>1
+                        background_n:
+                          type: integer
+                        features:
+                          type: object
+                          additionalProperties:
+                            type: number
+                        disorder_proxy_track:
+                          type: array
+                          items:
+                            type: number
+                        explain:
+                          type: object
+        "400":
+          description: Validation / cap failure
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                    example: false
+                  error:
+                    type: string
+                  code:
+                    type: string
+                  limits:
+                    type: object

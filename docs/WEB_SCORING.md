@@ -15,6 +15,8 @@ npm start     # http://127.0.0.1:8765/
 
 JSON: `POST /api/score` with `{ "fasta": ">id\\nSEQ..." }`.
 
+Minimal OpenAPI: [`openapi.yaml`](./openapi.yaml) (also served at `/openapi.yaml`).
+
 Sample input: [`public/examples/score_demo.fasta`](../public/examples/score_demo.fasta).
 
 ## Parity with CLI
@@ -49,9 +51,10 @@ Larger jobs: `python3 -m plantllps score …`.
 
 ## Docs in UI
 
-- Methods: `/methods`
+- Methods: `/methods` (plant-wide scorer framing + competitor links: Plant PS/ProX, ricePSP, PhaSepDB)
 - Limitations / wet-lab caveats: `/limitations`
 - License (MIT full text): `/license`
 - Privacy (FASTA retention / no public job listing): `/privacy`
+- OpenAPI: `/openapi.yaml`
 
 Independent HTTPS deploy (Fly.io recommended): [`DEPLOY.md`](./DEPLOY.md).

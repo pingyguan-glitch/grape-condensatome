@@ -276,6 +276,68 @@ function fmtPct(x) {
   return Number.isFinite(n) ? n.toFixed(2) : "—";
 }
 
+/** UniProt accession shape (canonical + optional isoform suffix). */
+const UNIPROT_ACC_RE =
+  /^(?:[OPQ][0-9][A-Z0-9]{3}[0-9]|[A-NR-Z][0-9](?:[A-Z][A-Z0-9]{2}[0-9]){1,2})(?:-\d+)?$/i;
+
+function looksLikeUniprotAccession(id) {
+  return UNIPROT_ACC_RE.test(String(id || "").trim());
+}
+
+const SCORE_FIELD_GLOSSES = Object.freeze({
+  plantllps:
+    "Hybrid PlantLLPS score (v13): 0.5 × companion + 0.5 × logistic when trained. Hypothesis score, not wet-lab proof.",
+  companion:
+    "Composition/grammar companion composite (MAP / Ser-rich–aware terms).",
+  logistic: "Logistic head from the standardized PlantLLPS feature vector.",
+  tier: "A–D confidence tier from grape proteome score cutoffs (atlas-relative).",
+  percentile_grape:
+    "Empirical percentile vs deposited UP000009183 PlantLLPS scores: 100 × (# scores ≤ query) / N.",
+  percentile_batch:
+    "Within-paste rank percentile (CLI plantllps score style; only when n>1).",
+});
+
+function gloss(key, label) {
+  const tip = SCORE_FIELD_GLOSSES[key] || "";
+  if (!tip) return esc(label);
+  return `<abbr class="gloss" title="${esc(tip)}">${esc(label)}</abbr>`;
+}
+
+/** Outbound links when the FASTA id looks like a UniProt accession. */
+function scoreOutboundLinksHtml(proteinId) {
+  const id = String(proteinId || "").trim();
+  if (!looksLikeUniprotAccession(id)) return "";
+  const links = [];
+  try {
+    const p = getProtein(db, id);
+    if (p?.protein_id) {
+      links.push(
+        `<a href="/protein/${encodeURIComponent(p.protein_id)}">Atlas</a>`
+      );
+    }
+  } catch {
+    /* atlas optional */
+  }
+  links.push(
+    `<a href="https://www.uniprot.org/uniprotkb/${encodeURIComponent(id)}/entry" target="_blank" rel="noopener">UniProt</a>`
+  );
+  links.push(
+    `<a href="https://alphafold.ebi.ac.uk/entry/${encodeURIComponent(id)}" target="_blank" rel="noopener">AlphaFold</a>`
+  );
+  links.push(
+    `<a href="https://github.com/pingyguan-glitch/grape-condensatome" target="_blank" rel="noopener">GitHub tip</a>`
+  );
+  return `<p class="score-outlinks muted">Links: ${links.join(" · ")}</p>`;
+}
+
+function citationBlurbHtml() {
+  return `Cite tip <span class="mono">v${esc(APP_VERSION)}</span>
+    (<a href="https://github.com/pingyguan-glitch/grape-condensatome" target="_blank" rel="noopener">GitHub</a>
+    · <a href="/license">MIT</a>; Zenodo DOI pending — see
+    <a href="https://github.com/pingyguan-glitch/grape-condensatome/blob/main/docs/ZENODO.md" target="_blank" rel="noopener">docs/ZENODO.md</a>
+    / <span class="mono">CITATION.cff</span>)`;
+}
+
 function vitGeneName(geneName) {
   const g = String(geneName || "").trim();
   if (!g) return null;
@@ -647,10 +709,12 @@ function layout(title, body, query = "") {
     PlantLLPS + GrapeCondensatome <span class="mono">v${esc(APP_VERSION)}</span>
     · ${esc(model.train_note?.slice(0, 140) || "")}…
     · <a href="/license">MIT License</a>
+    · ${citationBlurbHtml()}
     · <a href="/privacy">Privacy</a>
     · <a href="/score?example=1">Sample score</a>
     · <a href="/methods">Methods</a>
     · <a href="/limitations">Limitations</a>
+    · <a href="/openapi.yaml">OpenAPI</a>
   </footer>
 </div>
 </body>
@@ -1120,16 +1184,18 @@ app.get("/", (_req, res) => {
   const body = `
     <div class="card" style="margin-bottom:1rem">
       <h2>Public web server</h2>
-      <p>No login required. Browse the grapevine condensatome or
-         <a href="/score?example=1">score a sample FASTA</a> with the bundled PlantLLPS model.</p>
+      <p>No login required. <strong>PlantLLPS</strong> is a plant-wide sequence scorer —
+         paste any plant FASTA on <a href="/score">/score</a> — with the grapevine condensatome
+         as a demonstration atlas (UniProt UP000009183).</p>
       <p><a href="/score?example=1">/score sample</a>
          · <a href="/methods">/methods</a>
          · <a href="/limitations">/limitations</a>
          · <a href="/license">MIT License</a>
-         · <a href="/privacy">Privacy (FASTA)</a></p>
+         · <a href="/privacy">Privacy (FASTA)</a>
+         · <a href="/openapi.yaml">OpenAPI</a></p>
       <p class="muted"><strong>License:</strong> MIT — free to use, copy, modify, and redistribute
          under the terms in <a href="/license">/license</a> (full text also in the repository
-         <span class="mono">LICENSE</span> file).</p>
+         <span class="mono">LICENSE</span> file). ${citationBlurbHtml()}.</p>
       <p class="muted"><strong>Submitted sequences:</strong> paste/upload FASTA is scored in request
          memory only — not written to the proteome DB, and there is no public job listing.
          See <a href="/privacy">/privacy</a>.</p>
@@ -3166,19 +3232,21 @@ function renderScoreResultCard(r) {
       : "—";
   const pctBatch =
     r.percentile_batch != null && Number.isFinite(Number(r.percentile_batch))
-      ? ` · batch %ile ${Number(r.percentile_batch).toFixed(2)}`
+      ? ` · ${gloss("percentile_batch", "batch %ile")} ${Number(r.percentile_batch).toFixed(2)}`
       : "";
   return `
     <div class="card score-result" style="margin-top:1rem" id="result-${esc(r.protein_id)}">
       <h3>Result for <span class="mono">${esc(r.protein_id)}</span></h3>
-      <p>Length ${esc(r.length)} · Tier
-         <span class="tier ${esc(r.tier)}">${esc(r.tier)}</span></p>
-      <p>PlantLLPS: <strong>${fmtScore(r.score_plantllps)}</strong>
-         · companion ${fmtScore(r.score_companion)}
-         · logistic ${fmtScore(r.score_logistic)}</p>
-      <p>Grape background percentile: <strong>${esc(pctGrape)}</strong>
-         <span class="muted">(n=${esc(r.background_n ?? "—")}${esc(pctBatch)})</span></p>
-      <p class="muted">Live track uses the same composition-proxy disorder heuristic as the model
+      ${scoreOutboundLinksHtml(r.protein_id)}
+      <p>Length ${esc(r.length)} · ${gloss("tier", "Tier")}
+         <span class="tier ${esc(r.tier)}" title="${esc(SCORE_FIELD_GLOSSES.tier)}">${esc(r.tier)}</span></p>
+      <p>${gloss("plantllps", "PlantLLPS")}: <strong>${fmtScore(r.score_plantllps)}</strong>
+         · ${gloss("companion", "companion")} ${fmtScore(r.score_companion)}
+         · ${gloss("logistic", "logistic")} ${fmtScore(r.score_logistic)}</p>
+      <p>${gloss("percentile_grape", "Grape background percentile")}: <strong>${esc(pctGrape)}</strong>
+         <span class="muted">(n=${esc(r.background_n ?? "—")}${pctBatch})</span></p>
+      <p class="muted score-gloss-legend">Hover score labels for short glosses.
+         Live track uses the same composition-proxy disorder heuristic as the model
          feature <span class="mono">frac_disorder_proxy</span>. Deposited metapredict / AF pLDDT
          dual-rails remain on atlas protein pages when available — not recomputed in-browser.</p>
       ${disorderSpark}
@@ -3203,7 +3271,8 @@ function scoreForm(resultHtml = "", { preset = "" } = {}) {
     <div class="card">
       <h2>Score FASTA</h2>
       <p class="muted">Paste multi-FASTA or upload a <span class="mono">.fasta</span> file.
-         Scored with the bundled PlantLLPS v13 weights — the same
+         <strong>Plant-wide scorer</strong> — any plant FASTA; grape atlas is demonstration depth.
+         Bundled PlantLLPS v13 weights — the same
          <span class="mono">${esc(FEATURE_NAMES.length)}</span> features + hybrid logistic/companion
          logic as <span class="mono">plantllps score</span> (tool
          <span class="mono">v${esc(APP_VERSION)}</span>). Results are <em>not</em> written back to the proteome DB.
@@ -3214,7 +3283,7 @@ function scoreForm(resultHtml = "", { preset = "" } = {}) {
          suggested browser timeout ${esc(L.suggested_timeout_ms / 1000)}s.
          Larger jobs → CLI. <a href="/examples/score_demo.fasta">Sample FASTA</a> ·
          <a href="/methods">Methods</a> · <a href="/limitations">Limitations</a> ·
-         <a href="/license">MIT License</a>.</p>
+         <a href="/license">MIT License</a> · <a href="/openapi.yaml">OpenAPI</a>.</p>
       <div id="score-ui">
         <p><label>Optional default ID (used when paste has no <span class="mono">&gt;</span> header)<br/>
           <input id="score-id" type="text" name="protein_id" placeholder="QUERY" value="" style="min-width:12rem"/>
@@ -3229,7 +3298,8 @@ function scoreForm(resultHtml = "", { preset = "" } = {}) {
         </label></p>
         <p style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center">
           <button type="button" id="score-run">Score</button>
-          <a class="btn secondary" href="/score?example=1">Load sample</a>
+          <button type="button" id="score-load-sample" class="btn secondary">Load sample</button>
+          <a class="muted" href="/score?example=1" style="font-size:0.9rem">or open sample URL</a>
           <span id="score-status" class="muted" aria-live="polite"></span>
         </p>
         <div id="score-progress" class="score-progress" hidden>
@@ -3238,12 +3308,13 @@ function scoreForm(resultHtml = "", { preset = "" } = {}) {
       </div>
       <noscript>
         <form method="post" action="/score">
-          <p class="muted">JavaScript is off — using synchronous form POST (no live progress).</p>
+          <p class="muted">JavaScript is off — using synchronous form POST (no live progress).
+             <a href="/score?example=1">Load sample</a> first, then submit.</p>
           <p><label>Optional ID<br/>
             <input type="text" name="protein_id" placeholder="QUERY" style="min-width:12rem"/>
           </label></p>
           <p><label>Sequence<br/>
-            <textarea name="sequence" placeholder=">QUERY1&#10;MKT..."></textarea>
+            <textarea name="sequence" placeholder=">QUERY1&#10;MKT...">${esc(preset)}</textarea>
           </label></p>
           <button type="submit">Score</button>
         </form>
@@ -3256,12 +3327,26 @@ function scoreForm(resultHtml = "", { preset = "" } = {}) {
       const idEl = document.getElementById("score-id");
       const fileEl = document.getElementById("score-file");
       const runBtn = document.getElementById("score-run");
+      const loadBtn = document.getElementById("score-load-sample");
       const statusEl = document.getElementById("score-status");
       const prog = document.getElementById("score-progress");
       const fill = document.getElementById("score-progress-fill");
       const out = document.getElementById("score-results");
       if (!fastaEl || !runBtn) return;
       const TIMEOUT_MS = ${SCORE_LIMITS.suggested_timeout_ms};
+
+      loadBtn?.addEventListener("click", async () => {
+        statusEl.textContent = "Loading sample…";
+        try {
+          const res = await fetch("/examples/score_demo.fasta", { headers: { Accept: "text/plain" } });
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          fastaEl.value = await res.text();
+          statusEl.textContent = "Loaded sample FASTA (score_demo.fasta)";
+        } catch (err) {
+          statusEl.textContent = "";
+          window.location.href = "/score?example=1";
+        }
+      });
 
       fileEl?.addEventListener("change", async () => {
         const f = fileEl.files && fileEl.files[0];
@@ -3421,6 +3506,26 @@ function methodsPage() {
          <span class="mono">VERSION</span> file, Node UI, and
          <span class="mono">plantllps</span> package). Model: bundled
          <span class="mono">data/model_formal.json</span> (v13 hybrid logistic + companion).</p>
+      <h3>Plant-wide scorer (not grape-only)</h3>
+      <p><strong>PlantLLPS</strong> scores any plant FASTA on <a href="/score">/score</a>.
+         The *Vitis* condensatome is a demonstration depth layer for a specialty crop —
+         complementary to multi-species plant portals and general LLPS knowledgebases.</p>
+      <p class="muted">Related resources (competitors &amp; complements):
+         <a href="https://ppsproteins.com" target="_blank" rel="noopener">Plant PS proteins / ProX</a>,
+         <a href="https://ricepsp.github.io" target="_blank" rel="noopener">ricePSP</a>,
+         <a href="https://db.phasep.pro" target="_blank" rel="noopener">PhaSepDB</a>
+         (also CD-CODE, PICNIC, PSAP / LLPhyScore for broader LLPS tooling).
+         PlantLLPS emphasizes plant/MAP sequence grammar + an open MIT scorer; it does not
+         replace curated experimental catalogs.</p>
+      <h3>How to read a result</h3>
+      <ol>
+        <li><strong>${esc(SCORE_FIELD_GLOSSES.plantllps.split(".")[0])}.</strong>
+            Companion and logistic heads are shown beside the hybrid.</li>
+        <li><strong>Tier + grape percentile</strong> place the score on the UP000009183 background
+            (n=${esc(bgN)}); high percentile ≠ experimental LLPS proof.</li>
+        <li>When the FASTA id is a UniProt accession, follow UniProt / AlphaFold / atlas links;
+            use <a href="/score?example=1">Load sample</a> for a worked MAP65-1-class path.</li>
+      </ol>
       <h3>What is computed</h3>
       <ul>
         <li><strong>${esc(FEATURE_NAMES.length)} sequence features</strong> matching the CLI vector:
@@ -3445,10 +3550,12 @@ function methodsPage() {
         <li>Suggested client timeout ${esc(L.suggested_timeout_ms / 1000)}s; progress bar is
             UX-only (server scores synchronously per request).</li>
         <li>Endpoints: UI <span class="mono">/score</span>, JSON
-            <span class="mono">POST /api/score</span>.</li>
+            <span class="mono">POST /api/score</span>, schema
+            <a href="/openapi.yaml"><span class="mono">/openapi.yaml</span></a>.</li>
       </ul>
       <p><a href="/score">Open scoring UI</a> ·
          <a href="/examples/score_demo.fasta">Sample FASTA</a> ·
+         <a href="/openapi.yaml">OpenAPI</a> ·
          <a href="/limitations">Limitations</a></p>
     </div>`;
 }
@@ -3542,6 +3649,15 @@ app.get("/license", (_req, res) => {
 
 app.get("/privacy", (_req, res) => {
   res.type("html").send(layout("Privacy", privacyPage()));
+});
+
+app.get("/openapi.yaml", (_req, res) => {
+  const path = join(__dirname, "docs", "openapi.yaml");
+  try {
+    res.type("text/yaml").send(readFileSync(path, "utf8"));
+  } catch {
+    res.status(404).type("text").send("openapi.yaml not found");
+  }
 });
 
 /** Yield so Fly health checks can answer during sync SQLite/JSON warm-up. */
