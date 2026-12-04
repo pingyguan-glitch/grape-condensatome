@@ -1,5 +1,15 @@
 # Release notes
 
+## v1.11.4 tip polish (NAR easy web polish)
+
+Easy NAR Web Server polish on tip **v1.11.4** (no version bump; Zenodo DOI still pending).
+
+- `/score`: client-side **Load sample** from `public/examples/score_demo.fasta` (+ `?example=1` / noscript fallback).
+- Footer + landing: MIT + suggested citation (tip v1.11.4 / GitHub; Zenodo pending placeholder).
+- Score result glosses (PlantLLPS / companion / logistic / tier / percentiles) + outbound UniProt / AlphaFold / GitHub tip (+ atlas when accession in DB).
+- `/methods`: plant-wide scorer framing + competitor links (Plant PS/ProX, ricePSP, PhaSepDB) + short “how to read” steps.
+- Minimal [`docs/openapi.yaml`](./docs/openapi.yaml) for `POST /api/score` (+ health); served at `/openapi.yaml`; linked from README / WEB_SCORING.
+
 ## v1.11.4 (2026-11-29)
 
 Stabilize Fly.io live URL after #32 deploy was green but `https://grape-condensatome.fly.dev` still timed out / 502/503.
